@@ -1,12 +1,12 @@
 from __future__ import annotations
 from dataclasses import dataclass, field
-from typing import Optional, Mapping, Any
+from typing import Optional
 
 import numpy as np
 import numpy.typing as npt
 from sklearn.base import BaseEstimator, ClassifierMixin
 
-from .kernels import BaseKernel, KernelType, Linear
+from .kernels import BaseKernel, KernelType, Linear, get_kernel
 from .quadprog import quadprog
 
 
@@ -21,27 +21,17 @@ class SVM(BaseEstimator, ClassifierMixin):
         kernel:
             Specification of the kernel to use.  This can be an instance of a
             :class:`~sawmil.kernels.BaseKernel`, a callable, or a string understood
-        solver:
-            Name of the quadratic program solver backend.  ``"gurobi"`` and
-            ``"osqp"`` are supported.
         tol:
             Threshold used to decide whether a Lagrange multiplier is treated as
             zero when identifying support vectors.
         verbose:
             If ``True`` the underlying solver may print progress information.
-        solver_params: dict of backend-specific options. 
-            Examples:
-                - solver='gurobi': {'env': <gp.Env>, 'params': {'Method':2, 'Threads':1}}
-                - solver='osqp'  : {'setup': {...}, 'solve': {...}} or flat keys for setup
-                - solver='daqp'  : {'eps_abs': 1e-8, 'eps_rel': 1e-8, ...}
     """
 
     C: float = 1.0
     kernel: KernelType = field(default_factory=Linear)
-    solver: str = "gurobi"
     tol: float = 1e-6
     verbose: bool = False
-    solver_params: Optional[Mapping[str, Any]] = None
 
     # Fitted attributes -------------------------------------------------
     _k: Optional[BaseKernel] = field(default=None, init=False, repr=False)
@@ -66,7 +56,7 @@ class SVM(BaseEstimator, ClassifierMixin):
     def _get_kernel(self, X_train: npt.NDArray[np.float64]) -> BaseKernel:
         """Instantiate and fit kernel on training X for defaults like gamma."""
         if self._k is None:
-            self._k = self.kernel
+            self._k = get_kernel(self.kernel)
             self._k.fit(X_train)
         return self._k
 
@@ -104,8 +94,7 @@ class SVM(BaseEstimator, ClassifierMixin):
         ub = np.full(n, float(self.C), dtype=float)
 
         # Solve dual
-        alpha, _ = quadprog(H, f, Aeq, beq, lb, ub, verbose=self.verbose,
-                            solver=self.solver, solver_params=self.solver_params)
+        alpha, _ = quadprog(H, f, Aeq, beq, lb, ub, verbose=self.verbose)
         self.alpha_ = alpha
 
         # Support vectors

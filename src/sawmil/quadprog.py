@@ -2,29 +2,12 @@ from __future__ import annotations
 import logging
 import numpy as np
 import numpy.typing as npt
-from typing import Optional, Tuple, Union, Mapping, Any
+from typing import Optional, Tuple
 from .solvers.objective import Objective
 
-try:
-    from .solvers._gurobi import quadprog_gurobi as _qp_gurobi
-except Exception:  # Gurobi not installed
-    _qp_gurobi = None
-try:
-    from .solvers._osqp import quadprog_osqp as _qp_osqp
-except Exception:  # OSQP not installed
-    _qp_osqp = None
-
-try:
-    from .solvers._daqp import quadprog_daqp as _qp_daqp
-except Exception:  # DAQP not installed
-    _qp_daqp = None
+from .solvers._osqp import quadprog_osqp
 
 log = logging.getLogger("quadprog")
-
-def _check_param(d, key):
-    if key not in d:
-        raise KeyError(f"Missing required parameter: '{key}'")
-    return d[key]
 
 def _nearest_psd(H: np.ndarray, eps: float = 1e-10) -> np.ndarray:
     # assumes H is symmetric
@@ -120,12 +103,10 @@ def quadprog(
     beq: Optional[npt.NDArray[np.float64]],
     lb: npt.NDArray[np.float64],
     ub: npt.NDArray[np.float64],
-    solver: str = "gurobi",
     verbose: bool = False,
-    solver_params: Optional[Mapping[str, Any]] = None,
-) -> Union[Tuple[npt.NDArray[np.float64], "Objective"], None]:
+) -> Tuple[npt.NDArray[np.float64], "Objective"]:
     """
-    Solve the quadratic program:
+    Solve the quadratic program (with OSQP):
 
         minimize   0.5 * αᵀ H α + fᵀ α
         subject to Aeq α = beq
@@ -133,43 +114,16 @@ def quadprog(
 
     Args:
         H: (n, n) quadratic term matrix in 0.5 * αᵀ H α
-        f: (n,) linear term vector in fᵀ α , usually f = -1
+        f: (n,) linear term vector in fᵀ α
         Aeq: (m, n) equality constraint matrix, usually yᵀ
         beq: (m,) equality constraint rhs, usually 0
         lb: (n,) lower bound vector, usually 0
         ub: (n,) upper bound vector, usually C
         verbose: If True, print solver logs
-        solver_params: dict of backend-specific options. 
-            Examples:
-                - solver='gurobi': {'env': <gp.Env>, 'params': {'Method':2, 'Threads':1}}
-                - solver='osqp'  : {'setup': {...}, 'solve': {...}} or flat keys for setup
-                - solver='daqp'  : {'eps_abs': 1e-8, 'eps_rel': 1e-8, ...}
 
     Returns:
         α*: Optimal solution vector
         Objective: quadratic and linear parts of the optimum
     """
     H, f, Aeq, beq, lb, ub = _validate_and_stabilize(H, f, Aeq, beq, lb, ub)
-
-    params = dict(solver_params or {})
-    if params:
-        print(f"Using solver '{solver}' with params: {params}")
-
-    if solver == "gurobi":
-        if _qp_gurobi is None:
-            raise ImportError("gurobi path selected but 'gurobipy' is not installed or usable. "
-                              "Install with: pip install sawmil[gurobi]")
-        return _qp_gurobi(H, f, Aeq, beq, lb, ub, verbose=verbose, **params)
-
-    elif solver == "osqp":
-        if _qp_osqp is None:
-            raise ImportError("osqp path selected but 'osqp' is not installed. "
-                              "Install with: pip install sawmil[osqp]")
-        return _qp_osqp(H, f, Aeq, beq, lb, ub, verbose=verbose, **params)
-    elif solver == "daqp":
-        if _qp_daqp is None:
-            raise ImportError("daqp path selected but 'daqp' is not installed. "
-                              "Install with: pip install sawmil[daqp]")
-        return _qp_daqp(H, f, Aeq, beq, lb, ub, verbose=verbose, **params)
-
-    raise ValueError(f"Unknown solver: {solver}")
+    return quadprog_osqp(H, f, Aeq, beq, lb, ub, verbose=verbose)

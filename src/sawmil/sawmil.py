@@ -1,6 +1,6 @@
 # src/sawmil/sawmil.py
 from __future__ import annotations
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Optional, Sequence, List, Tuple
 import numpy as np
 import numpy.typing as npt
@@ -17,7 +17,6 @@ class sAwMIL(BaseEstimator, ClassifierMixin):
     '''Sparse Aware MIL (SVM)'''
     C: float = 1.0
     kernel: KernelType = "Linear"
-    sil_kernel: KernelType = "Linear"
     # bag-kernel options used inside sMIL (stage 1)
     normalizer: str = "none"   # recommend "none" for sMIL
     p: float = 1.0
@@ -27,22 +26,17 @@ class sAwMIL(BaseEstimator, ClassifierMixin):
     tol: float = 1e-8
     verbose: bool = False
 
-    # solver for the instance SVM in stage 2
-    solver: str = "gurobi"
-
     # selection hyperparams
     eta: float = 0.1
     min_pos_ratio: float = 0.05
 
-    # learned
-    smil_: sMIL | None = None
-    sil_: SVM | None = None
-    classes_: npt.NDArray[np.float64] | None = None
-    coef_: npt.NDArray[np.float64] | None = None
-    intercept_: float | None = None
-    cutoff_: float | None = None
-    
-    solver_params: Optional[dict] = None  # passed to quadprog
+    # learned (init=False keeps them out of get_params / clone)
+    smil_: sMIL | None = field(default=None, init=False, repr=False)
+    sil_: SVM | None = field(default=None, init=False, repr=False)
+    classes_: npt.NDArray[np.float64] | None = field(default=None, init=False, repr=False)
+    coef_: npt.NDArray[np.float64] | None = field(default=None, init=False, repr=False)
+    intercept_: float | None = field(default=None, init=False, repr=False)
+    cutoff_: float | None = field(default=None, init=False, repr=False)
 
     # ---------- helpers ----------
     @staticmethod
@@ -172,14 +166,12 @@ class sAwMIL(BaseEstimator, ClassifierMixin):
         self.__fit_mil__(blist)
         X_sil, y_sil = self.__rank_and_filter__(blist)
 
-        # 7) train instance SVM (stage 2) — pass solver here
+        # 7) train instance SVM (stage 2)
         sil = SVM(
             C=self.C,
             kernel=self.kernel,
-            solver=self.solver,
             tol=self.tol,
             verbose=self.verbose,
-            solver_params=self.solver_params,
         )
         sil.fit(X_sil, y_sil)
         self.sil_ = sil

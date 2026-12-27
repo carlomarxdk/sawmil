@@ -207,8 +207,8 @@ class WeightedMeanBagKernel(BaseBagKernel):
             if b.n == 0:
                 return np.zeros((0,), dtype=float)
             if self.normalizer == "average":
-                return np.full(b.n, 1.0 / b.n, dtype=float)  # mean
-            return np.ones(b.n, dtype=float)     # sum= n
+                return np.ones(b.n, dtype=float)  # sum; divided by |Bi||Bj| below
+            return np.full(b.n, 1.0 / b.n, dtype=float)  # mean
 
         wX = [w_vec(b) for b in bags_X]
         wY = wX if (bags_X is bags_Y) else [w_vec(b) for b in bags_Y]

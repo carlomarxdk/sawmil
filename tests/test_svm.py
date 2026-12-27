@@ -8,15 +8,8 @@ from sklearn.preprocessing import StandardScaler
 from sklearn.metrics import matthews_corrcoef as mcc
 
 # Prefer installed package; fall back to local src/ when running from repo
-try:
-    from sawmil.svm import SVM
-    from sawmil.kernels import Linear, RBF, Polynomial, Sigmoid
-except Exception:  # pragma: no cover
-    from ..src.sawmil.svm import SVM  # type: ignore
-    from ..src.sawmil.kernels import Linear, RBF, Polynomial, Sigmoid  # type: ignore
-
-
-
+from sawmil.svm import SVM
+from sawmil.kernels import Linear, RBF, Polynomial, Sigmoid
 def _standardize(X):
     return StandardScaler().fit_transform(X)
 
@@ -65,31 +58,14 @@ def _mirror_sk_params(kernel_name, params):
     return out
 
 
-# ----------------- solver fixture -----------------
-
-@pytest.fixture(scope="function", params=["gurobi", "osqp"])
-def solver_name(request):
-    """Parametrize over solvers; skip if not installed."""
-    name = request.param
-    if name == "gurobi":
-        pytest.importorskip("gurobipy", reason="Gurobi not installed")
-    elif name == "osqp":
-        pytest.importorskip("osqp", reason="OSQP not installed")
-        pytest.importorskip("scipy", reason="OSQP requires SciPy")
-    else:  # pragma: no cover
-        pytest.skip(f"Unknown solver {name}")
-    return name
-
-
 # ----------------- tests -----------------
 
-def test_linear_kernel_matches_sklearn(solver_name):
+def test_linear_kernel_matches_sklearn():
     X, y = _linear_toy(n_per=30, sep=2.0, noise=0.1, seed=1)
     C = 1.0
 
     k = _make_kernel("linear", {})
-    ours = SVM(C=C, kernel=k, solver=solver_name,
-               tol=1e-6, verbose=False).fit(X, y)
+    ours = SVM(C=C, kernel=k, tol=1e-6, verbose=False).fit(X, y)
     sk = SVC(C=C, kernel="linear").fit(X, y)
 
     # Accuracy parity on train
@@ -130,11 +106,11 @@ def test_linear_kernel_matches_sklearn(solver_name):
         # You can add ("sigmoid", dict(C=1.0, gamma=0.7, coef0=0.0)) if desired
     ],
 )
-def test_kernels_moons_fast(kernel_name, params, solver_name):
+def test_kernels_moons_fast(kernel_name, params):
     X, y = _moons(n=120, noise=0.2, seed=2)
 
     k = _make_kernel(kernel_name, params)
-    ours = SVM(kernel=k, solver=solver_name, tol=1e-6,
+    ours = SVM(kernel=k, tol=1e-6,
                verbose=False, C=params.get("C", 1.0)).fit(X, y)
 
     sk = SVC(**_mirror_sk_params(kernel_name, params)).fit(X, y)
@@ -153,23 +129,23 @@ def test_kernels_moons_fast(kernel_name, params, solver_name):
     assert acc_ours >= acc_sk - 0.06
 
 
-def test_predict_and_score_interfaces(solver_name):
+def test_predict_and_score_interfaces():
     X, y = make_blobs(n_samples=80, centers=2, random_state=3, cluster_std=1.1)
     X = _standardize(X)
 
     k = _make_kernel("rbf", dict(gamma=0.6))
-    clf = SVM(C=0.5, kernel=k, solver=solver_name, tol=1e-6).fit(X, y)
+    clf = SVM(C=0.5, kernel=k, tol=1e-6).fit(X, y)
 
     yhat = clf.predict(X)
     assert yhat.shape == y.shape
     assert 0.0 <= clf.score(X, y) <= 1.0
 
 
-def test_dual_feasibility_basic(solver_name):
+def test_dual_feasibility_basic():
     X, y = _linear_toy(n_per=20, sep=1.8, noise=0.15, seed=4)
     C = 1.2
     k = _make_kernel("linear", {})
-    clf = SVM(C=C, kernel=k, solver=solver_name, tol=1e-7).fit(X, y)
+    clf = SVM(C=C, kernel=k, tol=1e-7).fit(X, y)
 
     alpha = clf.alpha_
     assert alpha is not None
@@ -180,33 +156,3 @@ def test_dual_feasibility_basic(solver_name):
     y_mapped = clf.y_
     assert y_mapped is not None
     assert abs(float(y_mapped @ alpha)) < 1e-6
-
-
-def test_osqp_solver_params_applied(monkeypatch):
-    """Ensure OSQP solver options are forwarded correctly."""
-    osqp = pytest.importorskip("osqp", reason="OSQP not installed")
-    pytest.importorskip("scipy", reason="OSQP requires SciPy")
-
-    # Capture setup/solve kwargs to verify propagation from solver_params
-    captured: dict[str, dict[str, Any]] = {}
-    original_setup = osqp.OSQP.setup
-    original_solve = osqp.OSQP.solve
-
-    def spy_setup(self, *args, **kwargs):  # type: ignore[no-redef]
-        captured["setup"] = kwargs
-        return original_setup(self, *args, **kwargs)
-
-    def spy_solve(self, *args, **kwargs):  # type: ignore[no-redef]
-        captured["solve"] = kwargs
-        return original_solve(self, *args, **kwargs)
-
-    monkeypatch.setattr(osqp.OSQP, "setup", spy_setup)
-    monkeypatch.setattr(osqp.OSQP, "solve", spy_solve)
-
-    X, y = _linear_toy(n_per=15, sep=2.0, noise=0.1, seed=5)
-    params = {"setup": {"max_iter": 1000, "eps_abs": 1e-7}}
-    SVM(C=1.0, kernel=Linear(), solver="osqp", solver_params=params).fit(X, y)
-
-    assert captured["setup"]["max_iter"] == 1000
-    assert captured["setup"]["eps_abs"] == pytest.approx(1e-7)
-    assert captured["solve"]["raise_error"] is False

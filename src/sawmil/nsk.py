@@ -1,6 +1,6 @@
 # sparse_mil/nsk.py
 from __future__ import annotations
-from typing import Optional, Sequence, List, Literal, Any, Mapping
+from typing import Optional, Sequence, List, Literal
 import numpy as np
 import numpy.typing as npt
 
@@ -22,7 +22,6 @@ class NSK(SVM):
         C: float = 1.0,
         # If bag_kernel is None, we'll build one from this instance-kernel spec:
         kernel: KernelType = "linear",
-        solver: str = 'gurobi',
         *,
         # Bag kernel settings:
         normalizer: Literal["none", "average", "featurespace"] = "none",
@@ -30,8 +29,7 @@ class NSK(SVM):
         # Solver / SVM settings:
         scale_C: bool = True,
         tol: float = 1e-8,
-        verbose: bool = False,
-        solver_params: Optional[Mapping[str, Any]] = None
+        verbose: bool = False
     ) -> "NSK":
         """
         Initialize the NSK model.
@@ -39,29 +37,26 @@ class NSK(SVM):
         Args:
             C: Regularization parameter.
             kernel: Kernel type (default: "linear").
-            solver: Solver to use (default: "gurobi").
             normalizer: Bag kernel normalization method (default: "none").
             p: Parameter for bag kernel (default: 1.0).
             scale_C: Whether to scale C (default: True).
             tol: Tolerance for stopping criteria (default: 1e-8).
             verbose: Whether to print verbose output (default: False).
-            solver_params: Additional parameters for the solver (default: None).
 
         Returns:
             NSK: Initialized NSK model.
         """
         # parent SVM stores common attrs; kernel arg unused here
-        super().__init__(C=C, kernel=kernel, tol=tol, verbose=verbose, solver=solver)
+        super().__init__(C=C, kernel=kernel, tol=tol, verbose=verbose)
         self.scale_C = scale_C
 
         # How to build the bag kernel (if not provided)
-        self.kernel = kernel
+        self.kernel = get_kernel(kernel)
         # Bag Kernel
         self.normalizer = normalizer
         self.p = p
         self.bag_kernel = make_bag_kernel(inst_kernel=self.kernel, normalizer=self.normalizer,
                                           p=self.p)
-        self.solver_params = dict(solver_params or {})
 
         # Fitted state
         # training bags (ordering does not matter)
@@ -156,8 +151,7 @@ class NSK(SVM):
         ub = np.full(n, C_eff, dtype=float)
 
         # Solve (reuse your quadprog function from SVM)
-        alpha, _ = quadprog(H, f, Aeq, beq, lb, ub, verbose=self.verbose,
-                            solver=self.solver, solver_params=self.solver_params)
+        alpha, _ = quadprog(H, f, Aeq, beq, lb, ub, verbose=self.verbose)
         self.alpha_ = alpha
 
         # Identify support “vectors” (bags)

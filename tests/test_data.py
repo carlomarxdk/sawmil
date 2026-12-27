@@ -2,15 +2,9 @@ import numpy as np
 from types import SimpleNamespace
 from sklearn.model_selection import train_test_split
 
-try:
-    from sawmil.data import musk as musk_mod
-    from sawmil.data.dummy import generate_dummy_bags, _rand_rot_cov, _components_from_centers, _sample_comp, GaussianComp
-    from sawmil.bag import Bag, BagDataset  # type: ignore
-except Exception:  # pragma: no cover
-    from ..src.sawmil.data import musk as musk_mod  # type: ignore
-    from ..src.sawmil.data.dummy import generate_dummy_bags, _rand_rot_cov, _components_from_centers, _sample_comp, GaussianComp  # type: ignore
-    from ..src.sawmil.bag import Bag, BagDataset  # type: ignore
-
+from sawmil.data import musk as musk_mod
+from sawmil.data.dummy import generate_dummy_bags, _rand_rot_cov, _components_from_centers, _sample_comp, GaussianComp
+from sawmil.bag import Bag, BagDataset  # type: ignore
 """
 Test suite for make_complex_bags.py module.
 

@@ -36,8 +36,7 @@ jobs:
 
       - name: Install project with OSQP (dev)
         run: |
-          # Installs runtime + dev tools + OSQP path (SciPy pulled via extra)
-          pip install -e ".[dev,osqp]"
+          pip install -e ".[dev]"
 
       - name: Run tests
         run: pytest --cov --cov-branch --cov-report=xml
