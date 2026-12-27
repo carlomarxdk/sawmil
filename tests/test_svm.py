@@ -75,6 +75,38 @@ def test_stateful_callable_kernel_is_fitted_and_pickleable(estimator):
     assert not hasattr(kernel, "n_features")
 
 
+@pytest.mark.parametrize("estimator", [SVM, NSK, sMIL])
+def test_function_kernel_with_fit_is_rejected_without_mutating_it(estimator):
+    def kernel(X, Y):
+        return kernel.scale * (X @ Y.T)
+
+    def fit(X):
+        kernel.scale = X.shape[1]
+
+    kernel.fit = fit
+    X = np.array([[-1.0], [1.0]])
+    model = estimator(kernel=kernel)
+    with pytest.raises(TypeError, match="Functions with a fit method cannot be cloned"):
+        if estimator is SVM:
+            model.fit(X, [-1, 1])
+        else:
+            model.fit([Bag(X=X[i:i+1], y=y) for i, y in enumerate([-1, 1])])
+    assert not hasattr(kernel, "scale")
+
+
+@pytest.mark.parametrize("estimator", [SVM, NSK, sMIL])
+def test_function_kernel_without_fit_remains_supported(estimator):
+    def kernel(X, Y):
+        return X @ Y.T
+
+    X = np.array([[-1.0], [1.0]])
+    model = estimator(kernel=kernel)
+    if estimator is SVM:
+        model.fit(X, [-1, 1])
+    else:
+        model.fit([Bag(X=X[i:i+1], y=y) for i, y in enumerate([-1, 1])])
+
+
 def _standardize(X):
     return StandardScaler().fit_transform(X)
 

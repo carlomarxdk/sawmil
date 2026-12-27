@@ -6,6 +6,7 @@ import logging
 from abc import ABC, abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass
+from types import FunctionType
 from typing import Union
 
 import numpy as np
@@ -169,6 +170,10 @@ class _CallableKernel(BaseKernel):
     def fit(self, X):
         fit = getattr(self.func, "fit", None)
         if callable(fit):
+            if isinstance(self.func, FunctionType):
+                raise TypeError(
+                    "Functions with a fit method cannot be cloned; use a callable object instead."
+                )
             fit(X)
         return self
 
