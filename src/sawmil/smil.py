@@ -91,6 +91,7 @@ class sMIL(NSK):
         if self.verbose:
             print(f"sMIL training set: {S_n} negative instances, {B_p} positive bags")
         # 2) bag kernel Gram
+        self.bag_kernel = None
         bk = self._ensure_bag_kernel()
         bk.fit(train_bags)
         K = bk(train_bags, train_bags)                     # (n, n)
@@ -130,13 +131,28 @@ class sMIL(NSK):
 
         caps = np.concatenate(
             [np.full(S_n, iC), np.full(B_p, bC)]).astype(float)
-        on_margin = (alpha > self.tol) & (alpha < (caps - self.tol))
-        if not np.any(on_margin):
-            on_margin = sv_mask
+        bound_tol = np.minimum(self.tol, caps * 0.25)
+        on_margin = (alpha > bound_tol) & (alpha < (caps - bound_tol))
         # on-margin points satisfy y*(f(x)) = t, with t = -f (1 for negatives, (2-|B|)/|B| for bags)
         Yt = -Y * f
-        b_vals = Yt[on_margin] - (alpha * Y) @ K[:, on_margin]
-        self.intercept_ = float(np.mean(b_vals)) if b_vals.size else 0.0
+        b_vals = Yt - (alpha * Y) @ K
+        if np.any(on_margin):
+            self.intercept_ = float(np.mean(b_vals[on_margin]))
+        else:
+            at_lower = alpha <= bound_tol
+            at_upper = alpha >= caps - bound_tol
+            lower = b_vals[((Y > 0) & at_lower) | ((Y < 0) & at_upper)]
+            upper = b_vals[((Y < 0) & at_lower) | ((Y > 0) & at_upper)]
+            lo = float(np.max(lower)) if lower.size else -np.inf
+            hi = float(np.min(upper)) if upper.size else np.inf
+            if np.isfinite(lo) and np.isfinite(hi):
+                self.intercept_ = (lo + hi) / 2.0
+            elif np.isfinite(lo):
+                self.intercept_ = lo
+            elif np.isfinite(hi):
+                self.intercept_ = hi
+            else:
+                self.intercept_ = 0.0
 
         # 6) optional primal recovery (linearizable case: Linear + WeightedMean + p==1)
         if isinstance(bk, WeightedMeanBagKernel) and isinstance(bk.inst_kernel, Linear) and abs(bk.p - 1.0) < 1e-12:
@@ -144,10 +160,6 @@ class sMIL(NSK):
             Z = np.stack([self._phi(b, normalizer=bk.normalizer)
                          for b in train_bags], axis=0)  # (n, d)
             self.coef_ = (self.alpha_ * self.y_) @ Z
-            use = on_margin if np.any(on_margin) else sv_mask
-            if np.any(use):
-                self.intercept_ = float(
-                    np.mean(Yt[use] - Z[use] @ self.coef_))
         else:
             self.coef_ = None  # keep dual intercept
 

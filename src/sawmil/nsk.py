@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from copy import deepcopy
 from typing import Literal
 
 import numpy as np
@@ -54,11 +55,10 @@ class NSK(SVM):
         self.scale_C = scale_C
 
         # How to build the bag kernel (if not provided)
-        self.kernel = get_kernel(kernel)
         # Bag Kernel
         self.normalizer = normalizer
         self.p = p
-        self.bag_kernel = make_bag_kernel(inst_kernel=self.kernel, normalizer=self.normalizer,
+        self.bag_kernel = make_bag_kernel(inst_kernel=get_kernel(deepcopy(kernel)), normalizer=self.normalizer,
                                           p=self.p)
 
         # Fitted state
@@ -95,8 +95,7 @@ class NSK(SVM):
         if self.bag_kernel is not None:
             return self.bag_kernel
         # Build instance kernel, then lift to a bag kernel
-        inst_k = get_kernel(self.base_kernel, gamma=self.gamma,
-                            degree=self.degree, coef0=self.coef0)
+        inst_k = get_kernel(deepcopy(self.kernel))
         # Note: bag_kernels make normalized weights (means) in the numerator,
         # so to avoid double normalization we default to normalizer="none".
         self.bag_kernel = make_bag_kernel(
@@ -104,8 +103,6 @@ class NSK(SVM):
             normalizer=self.normalizer,
             p=self.p
         )
-        # Fit once to allow instance kernel to set defaults (e.g., gamma)
-        # (bag_k.fit looks at the first non-empty bag for dimensionality)
         return self.bag_kernel
 
     def _can_linearize(self, bk) -> bool:
@@ -139,6 +136,7 @@ class NSK(SVM):
         self.y_ = Y
 
         # Bag kernel -> Gram
+        self.bag_kernel = None
         bk = self._ensure_bag_kernel()
         bk.fit(bag_list)
         K = bk(bag_list, bag_list)  # (n_bags, n_bags)
@@ -202,7 +200,7 @@ class NSK(SVM):
           - weights: uniform
           - normalizer:
               "none"         -> φ = mean
-              "average"      -> φ = mean / count   (count = n or sum(mask))
+              "average"      -> φ = mean
               "featurespace" -> φ = mean / ||mean|| (for Linear instance kernel)
         """
         n, X = bag.n, bag.X
@@ -214,11 +212,8 @@ class NSK(SVM):
 
         mean = (w[None, :] @ X).ravel()        # (d,)
 
-        if normalizer == "none":
+        if normalizer in ("none", "average"):
             return mean
-        elif normalizer == "average":
-            count = float(bag.n)
-            return mean / max(count, 1e-12)
         elif normalizer == "featurespace":
             # For Linear instance kernel, FS-norm == ||mean||
             denom = float(np.linalg.norm(mean))

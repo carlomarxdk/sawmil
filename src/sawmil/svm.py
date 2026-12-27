@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from copy import deepcopy
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -56,7 +57,10 @@ class SVM(BaseEstimator, ClassifierMixin):
     def _get_kernel(self, X_train: npt.NDArray[np.float64]) -> BaseKernel:
         """Instantiate and fit kernel on training X for defaults like gamma."""
         if self._k is None:
-            self._k = get_kernel(self.kernel)
+            spec = self.kernel
+            if callable(getattr(spec, "fit", None)):
+                spec = deepcopy(spec)
+            self._k = get_kernel(spec)
             self._k.fit(X_train)
         return self._k
 
@@ -81,6 +85,7 @@ class SVM(BaseEstimator, ClassifierMixin):
         self.y_ = y_mapped
 
         # Build dual QP pieces
+        self._k = None
         k = self._get_kernel(X)
         K = k(X, X)  # (n,n)
         Y = y_mapped
