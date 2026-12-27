@@ -1,4 +1,4 @@
-__version__ = "0.2.2"
+__version__ = "0.2.3"
 
 from .bag import Bag as Bag
 from .bag import BagDataset as BagDataset
