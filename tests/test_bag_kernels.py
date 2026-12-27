@@ -11,21 +11,21 @@ Extends existing tests to cover:
 
 import numpy as np
 import pytest
-from numpy.testing import assert_array_almost_equal, assert_allclose
-import scipy.sparse as sp
+from numpy.testing import assert_allclose, assert_array_almost_equal
 
-from sawmil.bag_kernels import (
-    WeightedMeanBagKernel,
-    PrecomputedBagKernel,
-    make_bag_kernel,
-    _bag_slices,
-    _weights_for_normalizer,
-    _segment_reduce_rows,
-    _segment_reduce_cols,
-    _effective_count,
-)
-from sawmil.kernels import Linear, RBF, Polynomial
 from sawmil.bag import Bag
+from sawmil.bag_kernels import (
+    PrecomputedBagKernel,
+    WeightedMeanBagKernel,
+    _bag_slices,
+    _effective_count,
+    _segment_reduce_cols,
+    _segment_reduce_rows,
+    _weights_for_normalizer,
+    make_bag_kernel,
+)
+from sawmil.kernels import RBF, Linear, Polynomial
+
 # ========== EXISTING TESTS (keep as-is) ==========
 
 def _bag(X, y):

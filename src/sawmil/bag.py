@@ -1,7 +1,9 @@
 # mil/bag.py
 from __future__ import annotations
+
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import List, Sequence, Optional
+
 import numpy as np
 import numpy.typing as npt
 
@@ -32,11 +34,10 @@ class Bag:
 
     X: npt.NDArray[np.float64]
     y: Label
-    intra_bag_mask: Optional[npt.NDArray[np.float64]] = None
+    intra_bag_mask: npt.NDArray[np.float64] | None = None
     X: npt.NDArray[np.float64]            # shape (n_i, d)
     y: Label                              # bag label (e.g., 0/1 or -1/+1)
-    intra_bag_mask: Optional[npt.NDArray[np.float64]
-                             ] = None  # shape (n_i,), 0/1
+    intra_bag_mask: npt.NDArray[np.float64] | None = None  # shape (n_i,), 0/1
 
     def __post_init__(self):
         """Validate and normalize input arrays.
@@ -86,14 +87,14 @@ class Bag:
 @dataclass
 class BagDataset:
     """A dataset of bags."""
-    bags: List[Bag]
+    bags: list[Bag]
 
     @staticmethod
     def from_arrays(
         bags: Sequence[np.ndarray],
         y: Sequence[float],
         intra_bag_masks: Sequence[np.ndarray] | None = None
-    ) -> "BagDataset":
+    ) -> BagDataset:
         """Create a :class:`BagDataset` from raw numpy arrays.
 
         Parameters

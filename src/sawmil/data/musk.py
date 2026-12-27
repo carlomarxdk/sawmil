@@ -1,10 +1,11 @@
 
 from __future__ import annotations
-from typing import Tuple
 
-from ..bag import BagDataset, Bag
 import logging
+
 import numpy as np
+
+from ..bag import Bag, BagDataset
 
 try:
     from sklearn.datasets import fetch_openml
@@ -24,7 +25,7 @@ def load_musk_bags(
     test_size: float = 0.2,
     random_state: int = 0,
     standardize: bool = True,
-) -> Tuple[BagDataset, BagDataset, StandardScaler | None]:
+) -> tuple[BagDataset, BagDataset, StandardScaler | None]:
     """
     Fetch Musk from OpenML, build BagDataset, stratified split by bag label.
     Args:

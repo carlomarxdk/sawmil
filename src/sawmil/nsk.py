@@ -1,14 +1,17 @@
 # sparse_mil/nsk.py
 from __future__ import annotations
-from typing import Optional, Sequence, List, Literal
+
+from collections.abc import Sequence
+from typing import Literal
+
 import numpy as np
 import numpy.typing as npt
 
-from .svm import SVM
 from .bag import Bag, BagDataset
-from .kernels import get_kernel, KernelType, Linear
-from .bag_kernels import BaseBagKernel, make_bag_kernel, WeightedMeanBagKernel
+from .bag_kernels import BaseBagKernel, WeightedMeanBagKernel, make_bag_kernel
+from .kernels import KernelType, Linear, get_kernel
 from .quadprog import quadprog
+from .svm import SVM
 
 
 class NSK(SVM):
@@ -30,7 +33,7 @@ class NSK(SVM):
         scale_C: bool = True,
         tol: float = 1e-8,
         verbose: bool = False
-    ) -> "NSK":
+    ) -> NSK:
         """
         Initialize the NSK model.
 
@@ -60,14 +63,14 @@ class NSK(SVM):
 
         # Fitted state
         # training bags (ordering does not matter)
-        self.bags_: Optional[List[Bag]] = None
+        self.bags_: list[Bag] | None = None
 
     # ---------- helpers ----------
     @staticmethod
     def _coerce_bags_and_labels(
         bags: Sequence[Bag] | BagDataset | Sequence[np.ndarray],
-        y: Optional[npt.NDArray[np.float64]] = None
-    ) -> tuple[List[Bag], npt.NDArray[np.float64]]:
+        y: npt.NDArray[np.float64] | None = None
+    ) -> tuple[list[Bag], npt.NDArray[np.float64]]:
         # BagDataset
         if isinstance(bags, BagDataset):
             blist = list(bags.bags)
@@ -115,7 +118,7 @@ class NSK(SVM):
 
     # ---------- sklearn-style API ----------
     def fit(self, bags: Sequence[Bag] | BagDataset | Sequence[np.ndarray],
-            y: Optional[npt.NDArray[np.float64]] = None) -> "NSK":
+            y: npt.NDArray[np.float64] | None = None) -> NSK:
         '''
         Fit the model to the training data.
         Returns:

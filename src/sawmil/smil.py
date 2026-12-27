@@ -1,13 +1,15 @@
 # sparse_mil/smil.py
 from __future__ import annotations
-from typing import Optional, Sequence, List
+
+from collections.abc import Sequence
+
 import numpy as np
 import numpy.typing as npt
 
-from .nsk import NSK
 from .bag import Bag, BagDataset
 from .bag_kernels import WeightedMeanBagKernel
 from .kernels import Linear
+from .nsk import NSK
 from .quadprog import quadprog
 
 
@@ -31,8 +33,8 @@ class sMIL(NSK):
     @staticmethod
     def _coerce_bags_and_labels(
         bags: Sequence[Bag] | BagDataset | Sequence[np.ndarray],
-        y: Optional[npt.NDArray[np.float64]] = None
-    ) -> tuple[List[Bag], npt.NDArray[np.float64]]:
+        y: npt.NDArray[np.float64] | None = None
+    ) -> tuple[list[Bag], npt.NDArray[np.float64]]:
         # Reuse NSK’s accepted inputs; prefer Bag.y when available
         if isinstance(bags, BagDataset):
             bl = list(bags.bags)
@@ -53,15 +55,15 @@ class sMIL(NSK):
         return bl, np.asarray(y, dtype=float).ravel()
 
     @staticmethod
-    def _build_init_training(bags: List[Bag]) -> tuple[List[Bag], npt.NDArray[np.float64], int, int]:
+    def _build_init_training(bags: list[Bag]) -> tuple[list[Bag], npt.NDArray[np.float64], int, int]:
         # negative instances -> singleton bags
-        negative_instances: List[Bag] = [
+        negative_instances: list[Bag] = [
             Bag(X=b.X[j:j+1, :], y=-1.0)
             for b in bags if float(b.y) <= 0.0
             for j in range(b.n)
         ]
         # positive bags unchanged
-        positive_bags: List[Bag] = [b for b in bags if float(b.y) > 0.0]
+        positive_bags: list[Bag] = [b for b in bags if float(b.y) > 0.0]
 
         train_bags = negative_instances + positive_bags
         S_n = len(negative_instances)      # # negative instances
@@ -70,7 +72,7 @@ class sMIL(NSK):
         return train_bags, y_train, S_n, B_p
 
     def fit(self, bags: Sequence[Bag] | BagDataset | Sequence[np.ndarray],
-            y: Optional[npt.NDArray[np.float64]] = None) -> "sMIL":
+            y: npt.NDArray[np.float64] | None = None) -> sMIL:
         '''Fit the model to the training data.'''
         # 1) coerce inputs and build sMIL training set
         init_bags, _ = self._coerce_bags_and_labels(bags, y)

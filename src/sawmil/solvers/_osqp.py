@@ -1,12 +1,14 @@
 # quadprog_osqp.py
 from __future__ import annotations
-from typing import Optional, Tuple
+
+import logging
+
 import numpy as np
 import numpy.typing as npt
-from .objective import Objective
-import logging
 import osqp
 import scipy.sparse as sp
+
+from .objective import Objective
 
 log = logging.getLogger("solvers._osqp")
 
@@ -14,12 +16,12 @@ log = logging.getLogger("solvers._osqp")
 def quadprog_osqp(
     H: npt.NDArray[np.float64],
     f: npt.NDArray[np.float64],
-    Aeq: Optional[npt.NDArray[np.float64]],
-    beq: Optional[npt.NDArray[np.float64]],
+    Aeq: npt.NDArray[np.float64] | None,
+    beq: npt.NDArray[np.float64] | None,
     lb: npt.NDArray[np.float64],
     ub: npt.NDArray[np.float64],
     verbose: bool = False,
-) -> Tuple[npt.NDArray[np.float64], "Objective"]:
+) -> tuple[npt.NDArray[np.float64], Objective]:
     """
     Solve a convex quadratic program using the OSQP solver.
 

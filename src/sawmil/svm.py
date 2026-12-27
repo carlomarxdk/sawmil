@@ -1,6 +1,6 @@
 from __future__ import annotations
+
 from dataclasses import dataclass, field
-from typing import Optional
 
 import numpy as np
 import numpy.typing as npt
@@ -34,23 +34,23 @@ class SVM(BaseEstimator, ClassifierMixin):
     verbose: bool = False
 
     # Fitted attributes -------------------------------------------------
-    _k: Optional[BaseKernel] = field(default=None, init=False, repr=False)
-    X_: Optional[npt.NDArray[np.float64]] = field(
+    _k: BaseKernel | None = field(default=None, init=False, repr=False)
+    X_: npt.NDArray[np.float64] | None = field(
         default=None, init=False, repr=False)
-    y_: Optional[npt.NDArray[np.float64]] = field(
+    y_: npt.NDArray[np.float64] | None = field(
         default=None, init=False, repr=False)
-    classes_: Optional[npt.NDArray[np.float64]] = field(
+    classes_: npt.NDArray[np.float64] | None = field(
         default=None, init=False, repr=False)
-    alpha_: Optional[npt.NDArray[np.float64]] = field(
+    alpha_: npt.NDArray[np.float64] | None = field(
         default=None, init=False, repr=False)
-    support_: Optional[npt.NDArray[np.int64]] = field(
+    support_: npt.NDArray[np.int64] | None = field(
         default=None, init=False, repr=False)
-    support_vectors_: Optional[npt.NDArray[np.float64]] = field(
+    support_vectors_: npt.NDArray[np.float64] | None = field(
         default=None, init=False, repr=False)
-    dual_coef_: Optional[npt.NDArray[np.float64]] = field(
+    dual_coef_: npt.NDArray[np.float64] | None = field(
         default=None, init=False, repr=False)
-    intercept_: Optional[float] = field(default=None, init=False, repr=False)
-    coef_: Optional[npt.NDArray[np.float64]] = field(
+    intercept_: float | None = field(default=None, init=False, repr=False)
+    coef_: npt.NDArray[np.float64] | None = field(
         default=None, init=False, repr=False)
 
     def _get_kernel(self, X_train: npt.NDArray[np.float64]) -> BaseKernel:
@@ -60,7 +60,7 @@ class SVM(BaseEstimator, ClassifierMixin):
             self._k.fit(X_train)
         return self._k
 
-    def fit(self, X: npt.NDArray[np.float64], y: npt.NDArray[np.float64]) -> "SVM":
+    def fit(self, X: npt.NDArray[np.float64], y: npt.NDArray[np.float64]) -> SVM:
         '''Fit the model to the training data.'''
         X = np.asarray(X, dtype=float)
         y = np.asarray(y, dtype=float).ravel()

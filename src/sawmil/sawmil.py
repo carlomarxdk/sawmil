@@ -1,15 +1,17 @@
 # src/sawmil/sawmil.py
 from __future__ import annotations
+
+from collections.abc import Sequence
 from dataclasses import dataclass, field
-from typing import Optional, Sequence, List, Tuple
+
 import numpy as np
 import numpy.typing as npt
 from sklearn.base import BaseEstimator, ClassifierMixin
 
 from .bag import Bag, BagDataset
+from .kernels import KernelType
 from .smil import sMIL
 from .svm import SVM
-from .kernels import KernelType
 
 
 @dataclass
@@ -42,9 +44,9 @@ class sAwMIL(BaseEstimator, ClassifierMixin):
     @staticmethod
     def _coerce_bags(
         bags: Sequence[Bag] | BagDataset | Sequence[np.ndarray],
-        y: Optional[npt.NDArray[np.float64]] = None,
-        intra_bag_mask: Optional[Sequence[np.ndarray]] = None,
-    ) -> List[Bag]:
+        y: npt.NDArray[np.float64] | None = None,
+        intra_bag_mask: Sequence[np.ndarray] | None = None,
+    ) -> list[Bag]:
         if isinstance(bags, BagDataset):
             return list(bags.bags)
         if len(bags) > 0 and isinstance(bags[0], Bag):  # type: ignore[index]
@@ -57,7 +59,7 @@ class sAwMIL(BaseEstimator, ClassifierMixin):
         if not (len(bags) == len(y) == len(intra_bag_mask)):
             raise ValueError(
                 "bags, y, and intra_bag_mask must have the same length.")
-        out: List[Bag] = []
+        out: list[Bag] = []
         # type: ignore[assignment]
         for X_i, y_i, m_i in zip(bags, y, intra_bag_mask):
             out.append(
@@ -71,7 +73,7 @@ class sAwMIL(BaseEstimator, ClassifierMixin):
         return out
 
     @staticmethod
-    def _flatten(blist: List[Bag]) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    def _flatten(blist: list[Bag]) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
         Xs, ys, ms, bi = [], [], [], []
         for i, b in enumerate(blist):
             if b.n == 0:
@@ -85,11 +87,11 @@ class sAwMIL(BaseEstimator, ClassifierMixin):
         return (np.vstack(Xs), np.concatenate(ys), np.concatenate(ms), np.concatenate(bi))
 
     @staticmethod
-    def _singletonize(X: np.ndarray, y: float) -> List[Bag]:
+    def _singletonize(X: np.ndarray, y: float) -> list[Bag]:
         return [Bag(X=X[j:j+1, :], y=y) for j in range(X.shape[0])]
 
     # ---------- core ----------
-    def __fit_mil__(self,bags: List[Bag]):
+    def __fit_mil__(self,bags: list[Bag]):
         smil =  sMIL(
             C=self.C,
             kernel=self.kernel,
@@ -102,7 +104,7 @@ class sAwMIL(BaseEstimator, ClassifierMixin):
         smil.fit(bags)
         self.smil_ = smil
         
-    def __rank_and_filter__(self, bags: List[Bag]) -> Tuple[np.ndarray, np.ndarray]:
+    def __rank_and_filter__(self, bags: list[Bag]) -> tuple[np.ndarray, np.ndarray]:
                 # 3) gather all instances
         X_all, y_bag, mask, _ = self._flatten(bags)
         if X_all.shape[0] == 0:
@@ -153,9 +155,9 @@ class sAwMIL(BaseEstimator, ClassifierMixin):
     def fit(
         self,
         bags: Sequence[Bag] | BagDataset | Sequence[np.ndarray],
-        y: Optional[npt.NDArray[np.float64]] = None,
-        intra_bag_mask: Optional[Sequence[np.ndarray]] = None,
-    ) -> "sAwMIL":
+        y: npt.NDArray[np.float64] | None = None,
+        intra_bag_mask: Sequence[np.ndarray] | None = None,
+    ) -> sAwMIL:
         '''Fit the model to the training data.'''
         # 1) coerce input
         blist = self._coerce_bags(bags, y, intra_bag_mask)

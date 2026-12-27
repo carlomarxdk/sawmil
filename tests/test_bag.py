@@ -1,6 +1,9 @@
 import numpy as np
 import pytest
+
 from sawmil.bag import Bag, BagDataset
+
+
 def test_bag_default_mask_and_properties():
     X = np.array([[1, 2], [3, 4], [5, 6]], dtype=float)
     bag = Bag(X=X, y=1.0)

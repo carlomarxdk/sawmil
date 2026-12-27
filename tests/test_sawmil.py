@@ -2,6 +2,8 @@ import numpy as np
 
 from sawmil.bag import Bag
 from sawmil.sawmil import sAwMIL
+
+
 def _bags(rng, n_per_class):
     out = []
     for y in (1.0, 0.0):

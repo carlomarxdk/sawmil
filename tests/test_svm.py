@@ -1,15 +1,18 @@
 # tests/test_svm.py
+
 import numpy as np
 import pytest
-from typing import Any
-from sklearn.svm import SVC
-from sklearn.datasets import make_moons, make_blobs
-from sklearn.preprocessing import StandardScaler
+from sklearn.datasets import make_blobs, make_moons
 from sklearn.metrics import matthews_corrcoef as mcc
+from sklearn.preprocessing import StandardScaler
+from sklearn.svm import SVC
+
+from sawmil.kernels import RBF, Linear, Polynomial, Sigmoid
 
 # Prefer installed package; fall back to local src/ when running from repo
 from sawmil.svm import SVM
-from sawmil.kernels import Linear, RBF, Polynomial, Sigmoid
+
+
 def _standardize(X):
     return StandardScaler().fit_transform(X)
 

@@ -2,17 +2,19 @@ import numpy as np
 import pytest
 
 from sawmil.kernels import (
-    Linear,
     RBF,
-    Polynomial,
-    Sigmoid,
-    Precomputed,
-    Scale,
-    Sum,
-    Product,
+    Linear,
     Normalize,
+    Polynomial,
+    Precomputed,
+    Product,
+    Scale,
+    Sigmoid,
+    Sum,
     get_kernel,
 )
+
+
 def test_linear_kernel_returns_dot_product():
     X = np.array([[1, 2], [3, 4]], dtype=float)
     Y = np.array([[5, 6], [7, 8]], dtype=float)

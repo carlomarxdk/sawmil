@@ -1,12 +1,15 @@
 # sparse_mil/kernels.py
 # Kernel Implementation for the single-instance cases
 from __future__ import annotations
+
+import logging
 from abc import ABC, abstractmethod
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Callable, Dict, Optional, Union
+from typing import Union
+
 import numpy as np
 import numpy.typing as npt
-import logging
 
 log = logging.getLogger("sparse_mil.kernels")
 
@@ -23,7 +26,7 @@ def _sqeuclidean(X: np.ndarray, Y: np.ndarray) -> np.ndarray:
 class BaseKernel(ABC):
     """Minimal kernel interface for the single-instance kernels: fit (optional) + __call__."""
 
-    def fit(self, X: npt.NDArray[np.float64]) -> "BaseKernel":
+    def fit(self, X: npt.NDArray[np.float64]) -> BaseKernel:
         return self
 
     @abstractmethod
@@ -37,7 +40,7 @@ class BaseKernel(ABC):
 class Linear(BaseKernel):
     """Linear kernel: K(x, y) = x^T y"""
 
-    def fit(self, X: npt.NDArray[np.float64]) -> "Linear":
+    def fit(self, X: npt.NDArray[np.float64]) -> Linear:
         log.warning("Linear kernel has no parameters to fit.")
         return self
 
@@ -48,9 +51,9 @@ class Linear(BaseKernel):
 @dataclass
 class RBF(BaseKernel):
     """Radial Basis Function (RBF) kernel: K(x, y) = exp(-gamma * ||x - y||^2)"""
-    gamma: Optional[float] = None  # if None, set to 1/d in fit()
+    gamma: float | None = None  # if None, set to 1/d in fit()
 
-    def fit(self, X: npt.NDArray[np.float64]) -> "RBF":
+    def fit(self, X: npt.NDArray[np.float64]) -> RBF:
         if self.gamma is None:
             self.gamma = 1.0 / X.shape[1]
         return self
@@ -67,7 +70,7 @@ class Polynomial(BaseKernel):
     gamma: float = 1.0
     coef0: float = 0.0
 
-    def fit(self, X: npt.NDArray[np.float64]) -> "Polynomial":
+    def fit(self, X: npt.NDArray[np.float64]) -> Polynomial:
         if self.gamma is None:
             self.gamma = 1.0 / X.shape[1]
         return self
@@ -80,10 +83,10 @@ class Polynomial(BaseKernel):
 @dataclass
 class Sigmoid(BaseKernel):
     """Sigmoid kernel: K(x, y) = tanh(gamma * x^T y + coef0)"""
-    gamma: Optional[float] = None
+    gamma: float | None = None
     coef0: float = 0.0
 
-    def fit(self, X: npt.NDArray[np.float64]) -> "Sigmoid":
+    def fit(self, X: npt.NDArray[np.float64]) -> Sigmoid:
         if self.gamma is None:
             self.gamma = 1.0 / X.shape[1]
         return self
@@ -98,7 +101,7 @@ class Precomputed(BaseKernel):
     """Use when a Gram matrix is already built; ignores X,Y and returns K (shape checked by caller)."""
     K: np.ndarray
 
-    def fit(self, X: npt.NDArray[np.float64]) -> "Precomputed":
+    def fit(self, X: npt.NDArray[np.float64]) -> Precomputed:
         log.warning("Precomputed kernel has no parameters to fit.")
         return self
 
@@ -183,7 +186,7 @@ def get_kernel(spec: KernelType, **kwargs) -> BaseKernel:
                 "get_kernel('precomputed', K=...) requires the Gram matrix K.")
         return Precomputed(np.asarray(kwargs["K"], dtype=float))
 
-    registry: Dict[str, BaseKernel] = {
+    registry: dict[str, BaseKernel] = {
         "linear":  Linear(),
         "rbf":     RBF(kwargs.get("gamma")),
         "poly":    Polynomial(kwargs.get("degree", 3), kwargs.get("gamma"), kwargs.get("coef0", 0.0)),
@@ -196,8 +199,16 @@ def get_kernel(spec: KernelType, **kwargs) -> BaseKernel:
 
 
 __all__ = [
+    "RBF",
     "BaseKernel",
-    "Linear", "RBF", "Polynomial", "Sigmoid", "Precomputed",
-    "Scale", "Sum", "Product", "Normalize",
-    "KernelType", "get_kernel",
+    "KernelType",
+    "Linear",
+    "Normalize",
+    "Polynomial",
+    "Precomputed",
+    "Product",
+    "Scale",
+    "Sigmoid",
+    "Sum",
+    "get_kernel",
 ]

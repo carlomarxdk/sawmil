@@ -1,9 +1,10 @@
 import numpy as np
-import pytest
 
 from sawmil.bag import Bag
 from sawmil.kernels import Linear
 from sawmil.smil import sMIL
+
+
 def test_smil_linear_margins_match_paper_constraints():
     rng = np.random.default_rng(0)
     neg = [Bag(X=rng.normal(-1, 1, (5, 3)), y=-1.0) for _ in range(6)]
