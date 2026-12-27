@@ -1,16 +1,78 @@
 # tests/test_svm.py
 
+import pickle
+
 import numpy as np
 import pytest
+from sklearn.base import clone
 from sklearn.datasets import make_blobs, make_moons
 from sklearn.metrics import matthews_corrcoef as mcc
 from sklearn.preprocessing import StandardScaler
 from sklearn.svm import SVC
 
+from sawmil.bag import Bag
 from sawmil.kernels import RBF, Linear, Polynomial, Sigmoid
+from sawmil.nsk import NSK
+from sawmil.smil import sMIL
 
 # Prefer installed package; fall back to local src/ when running from repo
 from sawmil.svm import SVM
+
+
+class StatefulKernel:
+    def fit(self, X):
+        self.n_features = X.shape[1]
+        return self
+
+    def __call__(self, X, Y):
+        assert X.shape[1] == self.n_features
+        return X @ Y.T
+
+
+@pytest.mark.parametrize("estimator", [SVM, NSK, sMIL])
+@pytest.mark.parametrize("kernel", ["rbf", RBF()])
+def test_kernel_specification_clone_and_refit(estimator, kernel):
+    model = estimator(kernel=kernel)
+    labels = np.array([-1, 1])
+
+    def fit(d):
+        X = np.vstack([-np.ones(d), np.ones(d)])
+        if estimator is SVM:
+            model.fit(X, labels)
+        else:
+            model.fit([Bag(X=X[i:i+1], y=labels[i]) for i in range(2)])
+
+    fit(2)
+    assert model.get_params()["kernel"] is kernel
+    if isinstance(kernel, RBF):
+        assert kernel.gamma is None
+    cloned = clone(model)
+    fit(4)
+    fitted_kernel = model._k if estimator is SVM else model.bag_kernel.inst_kernel
+    assert fitted_kernel.gamma == pytest.approx(0.25)
+    if estimator is SVM:
+        cloned.fit(np.array([[-1.0], [1.0]]), labels)
+        assert cloned._k.gamma == pytest.approx(1.0)
+    else:
+        cloned.fit([Bag(X=np.array([[y]]), y=y) for y in labels])
+        assert cloned.bag_kernel.inst_kernel.gamma == pytest.approx(1.0)
+
+
+@pytest.mark.parametrize("estimator", [SVM, NSK, sMIL])
+def test_stateful_callable_kernel_is_fitted_and_pickleable(estimator):
+    kernel = StatefulKernel()
+    model = estimator(kernel=kernel)
+    pickle.loads(pickle.dumps(model))
+    X = np.array([[-1.0, -2.0], [1.0, 2.0]])
+    if estimator is SVM:
+        model.fit(X, [-1, 1])
+        data = X
+    else:
+        data = [Bag(X=X[i:i+1], y=y) for i, y in enumerate([-1, 1])]
+        model.fit(data)
+    restored = pickle.loads(pickle.dumps(model))
+    assert np.allclose(restored.decision_function(data), model.decision_function(data))
+    assert not hasattr(kernel, "n_features")
 
 
 def _standardize(X):

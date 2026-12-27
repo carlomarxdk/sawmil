@@ -162,6 +162,20 @@ KernelType = Union[
 ]
 
 
+@dataclass
+class _CallableKernel(BaseKernel):
+    func: Callable[[np.ndarray, np.ndarray], np.ndarray]
+
+    def fit(self, X):
+        fit = getattr(self.func, "fit", None)
+        if callable(fit):
+            fit(X)
+        return self
+
+    def __call__(self, X, Y):
+        return np.asarray(self.func(X, Y), dtype=float)
+
+
 def get_kernel(spec: KernelType, **kwargs) -> BaseKernel:
     """
     Normalize various 'kernel=' inputs into a BaseKernel object.
@@ -173,10 +187,7 @@ def get_kernel(spec: KernelType, **kwargs) -> BaseKernel:
 
     # plain callable? wrap so it behaves like a BaseKernel
     if callable(spec) and not isinstance(spec, str):
-        class _CallableKernel(BaseKernel):
-            def __call__(self, X, Y): return np.asarray(
-                spec(X, Y), dtype=float)
-        return _CallableKernel()
+        return _CallableKernel(spec)
 
     # by name
     name = str(spec).lower()
