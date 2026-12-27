@@ -131,15 +131,16 @@ class sMIL(NSK):
 
         caps = np.concatenate(
             [np.full(S_n, iC), np.full(B_p, bC)]).astype(float)
-        on_margin = (alpha > self.tol) & (alpha < (caps - self.tol))
+        bound_tol = np.minimum(self.tol, caps * 0.25)
+        on_margin = (alpha > bound_tol) & (alpha < (caps - bound_tol))
         # on-margin points satisfy y*(f(x)) = t, with t = -f (1 for negatives, (2-|B|)/|B| for bags)
         Yt = -Y * f
         b_vals = Yt - (alpha * Y) @ K
         if np.any(on_margin):
             self.intercept_ = float(np.mean(b_vals[on_margin]))
         else:
-            at_lower = alpha <= self.tol
-            at_upper = alpha >= caps - self.tol
+            at_lower = alpha <= bound_tol
+            at_upper = alpha >= caps - bound_tol
             lower = b_vals[((Y > 0) & at_lower) | ((Y < 0) & at_upper)]
             upper = b_vals[((Y < 0) & at_lower) | ((Y > 0) & at_upper)]
             lo = float(np.max(lower)) if lower.size else -np.inf

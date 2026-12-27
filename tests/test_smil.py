@@ -45,3 +45,48 @@ def test_smil_intercept_uses_bounds_when_no_multipliers_are_free(kernel):
     model = sMIL(kernel=kernel).fit(bags)
     assert -1.0 - 1e-5 <= model.intercept_ <= -0.8 + 1e-5
     assert np.allclose(model.decision_function(bags), model.intercept_, atol=1e-5)
+
+
+@pytest.mark.parametrize("C", [1e-8, 2e-8, 1.0])
+def test_smil_intercept_bounds_with_small_caps(monkeypatch, C):
+    bags = [
+        Bag(X=np.zeros((2, 1)), y=-1),
+        Bag(X=np.zeros((1, 1)), y=1),
+        Bag(X=np.zeros((10, 1)), y=1),
+    ]
+    monkeypatch.setattr(
+        "sawmil.smil.quadprog",
+        lambda H, f, Aeq, beq, lb, ub, verbose: (ub.copy(), None),
+    )
+    model = sMIL(C=C, scale_C=False).fit(bags)
+    assert model.intercept_ == pytest.approx(-0.9)
+
+
+def test_smil_intercept_detects_free_multipliers_with_small_caps(monkeypatch):
+    C = 1e-8
+    bags = [
+        Bag(X=np.zeros((1, 1)), y=-1),
+        Bag(X=np.zeros((10, 1)), y=1),
+        Bag(X=np.zeros((1, 1)), y=1),
+    ]
+    monkeypatch.setattr(
+        "sawmil.smil.quadprog",
+        lambda H, f, Aeq, beq, lb, ub, verbose: (np.array([C / 2, C / 2, 0.0]), None),
+    )
+    model = sMIL(C=C, scale_C=False).fit(bags)
+    assert model.intercept_ == pytest.approx(-0.9)
+
+
+def test_smil_intercept_with_differently_scaled_caps(monkeypatch):
+    C = 1e-8
+    bags = [
+        Bag(X=np.zeros((1, 1)), y=-1),
+        Bag(X=np.zeros((1, 1)), y=1),
+        Bag(X=np.zeros((10, 1)), y=1),
+    ]
+    monkeypatch.setattr(
+        "sawmil.smil.quadprog",
+        lambda H, f, Aeq, beq, lb, ub, verbose: (ub.copy(), None),
+    )
+    model = sMIL(C=C, scale_C=True).fit(bags)
+    assert model.intercept_ == pytest.approx(-0.9)
