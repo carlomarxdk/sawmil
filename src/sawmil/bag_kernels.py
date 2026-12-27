@@ -112,17 +112,10 @@ class WeightedMeanBagKernel(BaseBagKernel):
     p: float = 1.0
 
     def fit(self, bags: list[Bag]) -> WeightedMeanBagKernel:
-        """Fit the underlying instance kernel if it needs data-dependent defaults.
-
-        We just peek at the first non-empty bag to infer dimensionality for
-        kernels like RBF that auto-derive parameters (e.g., gamma).
-        """
-        # If the instance kernel needs defaults (e.g. gamma), fit it on a few instances.
-        # We can use the first bag to infer dimensionality.
-        for b in bags:
-            if b.n > 0:
-                self.inst_kernel.fit(b.X)
-                break
+        """Fit the underlying instance kernel on all training instances."""
+        instances = [b.X for b in bags if b.n > 0]
+        if instances:
+            self.inst_kernel.fit(np.vstack(instances))
         return self
 
     def __callY__(self, bags_X: list[Bag], bags_Y: list[Bag]) -> npt.NDArray[np.float64]:
@@ -312,7 +305,7 @@ def make_bag_kernel(
     '''Helper to create a WeightedMeanBagKernel with the given instance kernel and parameters.
     Args:
       inst_kernel: BaseKernel
-        The instance-level kernel to use (will be fitted on first bag with instances).
+        The instance-level kernel to use (will be fitted on all training instances).
       normalizer: {"none", "average", "featurespace"}
         The bag kernel normalizer (default is "none").
       p: float

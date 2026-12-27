@@ -9,6 +9,8 @@ Extends existing tests to cover:
 - Numerical stability
 """
 
+from unittest.mock import Mock
+
 import numpy as np
 import pytest
 from numpy.testing import assert_allclose, assert_array_almost_equal
@@ -294,9 +296,29 @@ class TestWeightedMeanBagKernelEdgeCases:
         k = WeightedMeanBagKernel(inst_kernel=RBF())
         k.fit([empty_bag, normal_bag])
         
-        # Should fit on the first non-empty bag
+        # Should fit on the non-empty bag
         assert hasattr(k.inst_kernel, 'gamma')
         assert k.inst_kernel.gamma is not None
+
+    @pytest.mark.parametrize("bags", [[], [Bag(X=np.zeros((0, 3)), y=0.0)]])
+    def test_fit_with_no_instances_does_not_fit_kernel(self, bags):
+        k = WeightedMeanBagKernel(inst_kernel=RBF())
+        assert k.fit(bags) is k
+        assert k.inst_kernel.gamma is None
+
+    def test_fit_stacks_nonempty_bags_once(self):
+        inst_kernel = Mock()
+        bags = [
+            Bag(X=np.zeros((0, 2)), y=0.0),
+            Bag(X=np.array([[1.0, 2.0]]), y=-1.0),
+            Bag(X=np.zeros((0, 2)), y=0.0),
+            Bag(X=np.array([[3.0, 4.0], [5.0, 6.0]]), y=1.0),
+        ]
+        WeightedMeanBagKernel(inst_kernel=inst_kernel).fit(bags)
+        inst_kernel.fit.assert_called_once()
+        np.testing.assert_array_equal(
+            inst_kernel.fit.call_args.args[0], np.vstack([bags[1].X, bags[3].X])
+        )
 
 
 class TestNormalizerBehavior:

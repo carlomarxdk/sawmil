@@ -103,8 +103,6 @@ class NSK(SVM):
             normalizer=self.normalizer,
             p=self.p
         )
-        # Fit once to allow instance kernel to set defaults (e.g., gamma)
-        # (bag_k.fit looks at the first non-empty bag for dimensionality)
         return self.bag_kernel
 
     def _can_linearize(self, bk) -> bool:

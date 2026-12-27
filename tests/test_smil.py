@@ -7,6 +7,31 @@ from sawmil.nsk import NSK
 from sawmil.smil import sMIL
 
 
+class SampleDependentKernel:
+    def fit(self, X):
+        if len(X) < 2:
+            raise ValueError("At least two samples are required")
+        self.samples = X.copy()
+        self.scale = np.var(X) + 1.0
+        return self
+
+    def __call__(self, X, Y):
+        return (X @ Y.T) / self.scale
+
+
+@pytest.mark.parametrize("estimator", [NSK, sMIL])
+def test_callable_kernel_fits_all_training_instances(estimator):
+    bags = [
+        Bag(X=np.array([[-3.0], [-2.0]]), y=-1),
+        Bag(X=np.array([[1.0], [2.0], [4.0]]), y=1),
+    ]
+    model = estimator(kernel=SampleDependentKernel()).fit(bags)
+    fitted = model.bag_kernel.inst_kernel.func
+    expected = np.vstack([bag.X for bag in bags])
+    np.testing.assert_array_equal(fitted.samples, expected)
+    assert fitted.scale == pytest.approx(np.var(expected) + 1.0)
+
+
 def test_smil_linear_margins_match_paper_constraints():
     rng = np.random.default_rng(0)
     neg = [Bag(X=rng.normal(-1, 1, (5, 3)), y=-1.0) for _ in range(6)]
