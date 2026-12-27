@@ -1,15 +1,14 @@
-import numpy as np
-from types import SimpleNamespace
-from sklearn.model_selection import train_test_split
 
-try:
-    from sawmil.data import musk as musk_mod
-    from sawmil.data.dummy import generate_dummy_bags, _rand_rot_cov, _components_from_centers, _sample_comp, GaussianComp
-    from sawmil.bag import Bag, BagDataset  # type: ignore
-except Exception:  # pragma: no cover
-    from ..src.sawmil.data import musk as musk_mod  # type: ignore
-    from ..src.sawmil.data.dummy import generate_dummy_bags, _rand_rot_cov, _components_from_centers, _sample_comp, GaussianComp  # type: ignore
-    from ..src.sawmil.bag import Bag, BagDataset  # type: ignore
+import numpy as np
+
+from sawmil.bag import BagDataset  # type: ignore
+from sawmil.data.dummy import (
+    GaussianComp,
+    _components_from_centers,
+    _rand_rot_cov,
+    _sample_comp,
+    generate_dummy_bags,
+)
 
 """
 Test suite for make_complex_bags.py module.
@@ -22,8 +21,8 @@ Tests cover:
 """
 
 import pytest
-import numpy as np
-from numpy.testing import assert_array_almost_equal, assert_allclose
+from numpy.testing import assert_allclose, assert_array_almost_equal
+
 
 class TestRandRotCov:
     """Test random rotation covariance matrix generation."""

@@ -1,32 +1,18 @@
 import numpy as np
 import pytest
 
-try:
-    from sawmil.kernels import (
-        Linear,
-        RBF,
-        Polynomial,
-        Sigmoid,
-        Precomputed,
-        Scale,
-        Sum,
-        Product,
-        Normalize,
-        get_kernel,
-    )
-except Exception:  # pragma: no cover
-    from ..src.sawmil.kernels import (
-        Linear,
-        RBF,
-        Polynomial,
-        Sigmoid,
-        Precomputed,
-        Scale,
-        Sum,
-        Product,
-        Normalize,
-        get_kernel,
-    )
+from sawmil.kernels import (
+    RBF,
+    Linear,
+    Normalize,
+    Polynomial,
+    Precomputed,
+    Product,
+    Scale,
+    Sigmoid,
+    Sum,
+    get_kernel,
+)
 
 
 def test_linear_kernel_returns_dot_product():

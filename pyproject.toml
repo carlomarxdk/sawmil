@@ -31,13 +31,10 @@ dependencies = [
   "numpy>=1.22",
   "scikit-learn>=1.2",
   "scipy>=1.16.1",
+  "osqp>=1.0.4",
 ]
 
 [project.optional-dependencies]
-gurobi = ["gurobipy>=12.0.3"]
-osqp   = ["osqp>=1.0.4"]
-daqp   = ["daqp>=0.5"]
-full = ["gurobipy>=12.0.3", "osqp>=1.0.4"]
 dev = ["pytest>=7", "pytest-cov", "build", "twine", "ruff", "mypy"]
 docs = [
   "mkdocs>=1.5",
@@ -51,6 +48,9 @@ docs = [
   "mkdocs-bibtex",
   "mkdocs-jupyter>=0.24" 
 ]
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
 [project.urls]
 Homepage = "https://github.com/carlomarxdk/sawmil"
 Documentation = "https://sawmil.readthedocs.io/en/latest/"

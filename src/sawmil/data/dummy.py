@@ -1,9 +1,11 @@
 # utils/make_complex_bags.py
 from __future__ import annotations
-from typing import Sequence, Tuple
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+
 import numpy as np
 from numpy.random import Generator
-from dataclasses import dataclass
 
 try:
     from ..bag import Bag, BagDataset  # adjust import to your paths
@@ -34,7 +36,7 @@ def _rand_rot_cov(rng: Generator, d: int, scale: float = 1.0, anisotropy: float 
 
 
 def _components_from_centers(rng: Generator, centers: Sequence[Sequence[float]],
-                             scales: Sequence[Tuple[float, float]]) -> list[GaussianComp]:
+                             scales: Sequence[tuple[float, float]]) -> list[GaussianComp]:
     """
     Build Gaussian components given (mu) centers and (scale, anisotropy) per component.
     """
@@ -54,23 +56,23 @@ def generate_dummy_bags(
     *,
     n_pos: int = 100,
     n_neg: int = 60,
-    inst_per_bag: Tuple[int, int] = (4, 12),     # bag size ~ Uniform[min,max]
+    inst_per_bag: tuple[int, int] = (4, 12),     # bag size ~ Uniform[min,max]
     d: int = 2,
     # Positive & negative class mixtures
     pos_centers: Sequence[Sequence[float]] = ((+2.0, +1.0), (+4.0, +3.0)),
     neg_centers: Sequence[Sequence[float]] = ((-1.5, -1.0), (-3.0, +0.5)),
-    pos_scales: Sequence[Tuple[float, float]] = (
+    pos_scales: Sequence[tuple[float, float]] = (
         (2.0, 0.6), (1.2, 0.8)),  # (scale, anisotropy)
-    neg_scales: Sequence[Tuple[float, float]] = ((1.5, 0.5), (2.5, 0.9)),
+    neg_scales: Sequence[tuple[float, float]] = ((1.5, 0.5), (2.5, 0.9)),
     # Intra-bag positives (only matter for positive bags)
     # per-bag fraction range for intra==1
-    pos_intra_rate: Tuple[float, float] = (0.3, 0.8),
+    pos_intra_rate: tuple[float, float] = (0.3, 0.8),
     ensure_pos_in_every_pos_bag: bool = True,
     # Cross-contamination
     # fraction of pos-like instances inside *negative* bags
-    neg_pos_noise_rate: Tuple[float, float] = (0.00, 0.05),
+    neg_pos_noise_rate: tuple[float, float] = (0.00, 0.05),
     # fraction of neg-like instances inside *positive* bags
-    pos_neg_noise_rate: Tuple[float, float] = (0.00, 0.20),
+    pos_neg_noise_rate: tuple[float, float] = (0.00, 0.20),
     # Outliers sprinkled everywhere
     outlier_rate: float = 0.01,
     outlier_scale: float = 10.0,

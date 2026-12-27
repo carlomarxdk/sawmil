@@ -78,7 +78,6 @@ k = Sum(Linear(),
 
 clf = sAwMIL(C=0.1, 
              kernel=k,
-             solver="gurobi", 
              eta=0.95) # here eta is high, since all items in the bag are relevant
 clf.fit(ds)
 print("Train acc:", clf.score(ds, ds.y))

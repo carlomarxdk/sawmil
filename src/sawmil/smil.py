@@ -1,13 +1,15 @@
 # sparse_mil/smil.py
 from __future__ import annotations
-from typing import Optional, Sequence, List
+
+from collections.abc import Sequence
+
 import numpy as np
 import numpy.typing as npt
 
-from .nsk import NSK
 from .bag import Bag, BagDataset
 from .bag_kernels import WeightedMeanBagKernel
 from .kernels import Linear
+from .nsk import NSK
 from .quadprog import quadprog
 
 
@@ -31,8 +33,8 @@ class sMIL(NSK):
     @staticmethod
     def _coerce_bags_and_labels(
         bags: Sequence[Bag] | BagDataset | Sequence[np.ndarray],
-        y: Optional[npt.NDArray[np.float64]] = None
-    ) -> tuple[List[Bag], npt.NDArray[np.float64]]:
+        y: npt.NDArray[np.float64] | None = None
+    ) -> tuple[list[Bag], npt.NDArray[np.float64]]:
         # Reuse NSK’s accepted inputs; prefer Bag.y when available
         if isinstance(bags, BagDataset):
             bl = list(bags.bags)
@@ -53,15 +55,15 @@ class sMIL(NSK):
         return bl, np.asarray(y, dtype=float).ravel()
 
     @staticmethod
-    def _build_init_training(bags: List[Bag]) -> tuple[List[Bag], npt.NDArray[np.float64], int, int]:
+    def _build_init_training(bags: list[Bag]) -> tuple[list[Bag], npt.NDArray[np.float64], int, int]:
         # negative instances -> singleton bags
-        negative_instances: List[Bag] = [
+        negative_instances: list[Bag] = [
             Bag(X=b.X[j:j+1, :], y=-1.0)
             for b in bags if float(b.y) <= 0.0
             for j in range(b.n)
         ]
         # positive bags unchanged
-        positive_bags: List[Bag] = [b for b in bags if float(b.y) > 0.0]
+        positive_bags: list[Bag] = [b for b in bags if float(b.y) > 0.0]
 
         train_bags = negative_instances + positive_bags
         S_n = len(negative_instances)      # # negative instances
@@ -70,7 +72,7 @@ class sMIL(NSK):
         return train_bags, y_train, S_n, B_p
 
     def fit(self, bags: Sequence[Bag] | BagDataset | Sequence[np.ndarray],
-            y: Optional[npt.NDArray[np.float64]] = None) -> "sMIL":
+            y: npt.NDArray[np.float64] | None = None) -> sMIL:
         '''Fit the model to the training data.'''
         # 1) coerce inputs and build sMIL training set
         init_bags, _ = self._coerce_bags_and_labels(bags, y)
@@ -99,7 +101,7 @@ class sMIL(NSK):
         n = len(train_bags)
         f = -np.ones(n, dtype=float)
         sizes = np.array([b.n for b in train_bags[S_n:]], dtype=float)
-        f[S_n:] = (2.0 / np.maximum(sizes, 1.0)) - 1.0
+        f[S_n:] = 1.0 - (2.0 / np.maximum(sizes, 1.0))
 
         Aeq = Y.reshape(1, -1)
         beq = np.array([0.0], dtype=float)
@@ -117,7 +119,7 @@ class sMIL(NSK):
             print(f"QP: n={n}, iC={iC:.4g}, bC={bC:.4g}")
         # 4) solve
         alpha, _ = quadprog(H, f, Aeq, beq, lb, ub,
-                            verbose=self.verbose, solver=self.solver, solver_params=self.solver_params)
+                            verbose=self.verbose)
         self.alpha_ = alpha
 
         # 5) SVs + intercept (dual)
@@ -131,7 +133,9 @@ class sMIL(NSK):
         on_margin = (alpha > self.tol) & (alpha < (caps - self.tol))
         if not np.any(on_margin):
             on_margin = sv_mask
-        b_vals = Y[on_margin] - (alpha * Y) @ K[:, on_margin]
+        # on-margin points satisfy y*(f(x)) = t, with t = -f (1 for negatives, (2-|B|)/|B| for bags)
+        Yt = -Y * f
+        b_vals = Yt[on_margin] - (alpha * Y) @ K[:, on_margin]
         self.intercept_ = float(np.mean(b_vals)) if b_vals.size else 0.0
 
         # 6) optional primal recovery (linearizable case: Linear + WeightedMean + p==1)
@@ -143,7 +147,7 @@ class sMIL(NSK):
             use = on_margin if np.any(on_margin) else sv_mask
             if np.any(use):
                 self.intercept_ = float(
-                    np.mean(self.y_[use] - Z[use] @ self.coef_))
+                    np.mean(Yt[use] - Z[use] @ self.coef_))
         else:
             self.coef_ = None  # keep dual intercept
 

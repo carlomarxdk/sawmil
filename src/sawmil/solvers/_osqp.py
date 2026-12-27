@@ -1,10 +1,14 @@
 # quadprog_osqp.py
 from __future__ import annotations
-from typing import Optional, Tuple, Any
+
+import logging
+
 import numpy as np
 import numpy.typing as npt
+import osqp
+import scipy.sparse as sp
+
 from .objective import Objective
-import logging
 
 log = logging.getLogger("solvers._osqp")
 
@@ -12,13 +16,12 @@ log = logging.getLogger("solvers._osqp")
 def quadprog_osqp(
     H: npt.NDArray[np.float64],
     f: npt.NDArray[np.float64],
-    Aeq: Optional[npt.NDArray[np.float64]],
-    beq: Optional[npt.NDArray[np.float64]],
+    Aeq: npt.NDArray[np.float64] | None,
+    beq: npt.NDArray[np.float64] | None,
     lb: npt.NDArray[np.float64],
     ub: npt.NDArray[np.float64],
     verbose: bool = False,
-    **params: Any,
-) -> Tuple[npt.NDArray[np.float64], "Objective"]:
+) -> tuple[npt.NDArray[np.float64], Objective]:
     """
     Solve a convex quadratic program using the OSQP solver.
 
@@ -28,8 +31,7 @@ def quadprog_osqp(
         subject to  Aeq α = beq
                     lb ≤ α ≤ ub
 
-    This wrapper builds the constraint matrix and passes options to OSQP's
-    `setup()` and `solve()` routines.
+    Retries with different ``rho`` settings if OSQP does not converge.
 
     Parameters
     ----------
@@ -48,12 +50,6 @@ def quadprog_osqp(
         Upper bounds on the variables. For soft-margin SVM duals, usually all entries equal to C.
     verbose : bool, default=False
         If True, print solver logs.
-    **params : dict
-        Additional OSQP options. Keys can be:
-        - ``setup`` (dict): passed to ``OSQP.setup()`` (e.g. ``{"eps_abs": 1e-6}``).
-        - ``solve`` (dict): passed to ``OSQP.solve()`` (e.g. ``{"warm_start": True}``).
-        - Flat keyword args: if neither ``setup`` nor ``solve`` is provided,
-          non-nested keys are treated as setup options.
 
     Returns
     -------
@@ -64,74 +60,42 @@ def quadprog_osqp(
 
     Raises
     ------
-    ImportError
-        If required dependencies (``scipy`` or ``osqp``) are not installed.
     RuntimeError
         If OSQP terminates with a status other than solved or solved_inaccurate.
     """
-    # Lazy, guarded imports so the module can be imported without OSQP installed.
-    try:
-        import scipy.sparse as sp
-    except Exception as exc:  # pragma: no cover
-        raise ImportError("scipy is required for solver='osqp'") from exc
-    try:
-        import osqp
-    except Exception as exc:  # pragma: no cover
-        raise ImportError("osqp is required for solver='osqp'") from exc
-
     n = H.shape[0]
-    P = sp.csc_matrix(H)
-    q = f
 
-    blocks = []
-    l_list, u_list = [], []
-
-    # Equalities: encode as Aeq x in [beq, beq]
-    if Aeq is not None:
+    blocks, l_list, u_list = [], [], []
+    if Aeq is not None:  # equalities as Aeq x in [beq, beq]
         blocks.append(sp.csc_matrix(Aeq))
         l_list.append(beq)  # type: ignore[arg-type]
         u_list.append(beq)  # type: ignore[arg-type]
-
-    # Bounds: I x in [lb, ub]
-    csc_eye = sp.eye(n, format="csc")
-    blocks.append(csc_eye)
+    blocks.append(sp.eye(n, format="csc"))  # bounds: I x in [lb, ub]
     l_list.append(lb)
     u_list.append(ub)
 
-    A = sp.vstack(blocks, format="csc")
-    lower_vec = np.concatenate(l_list)
-    upper_vec = np.concatenate(u_list)
+    P, A = sp.csc_matrix(H), sp.vstack(blocks, format="csc")
+    l_vec, u_vec = np.concatenate(l_list), np.concatenate(u_list)
 
-    # Split options into setup/solve; accept flat options as setup()
-    setup_opts: dict[str, Any] = dict(params.get("setup", {}))
-    solve_opts: dict[str, Any] = dict(params.get("solve", {}))
-    if not setup_opts and not solve_opts:
-        # treat all non-nested options as setup()
-        setup_opts = {k: v for k,
-                      v in params.items() if k not in ("setup", "solve")}
-
-    # sensible defaults; allow override via setup_opts
-    setup_defaults = dict(
-        polishing=True,
-        eps_abs=1e-8,
-        eps_rel=1e-8,
-        max_iter=20000,
-    )
-    for k, v in setup_defaults.items():
-        setup_opts.setdefault(k, v)
-
-    # And in solve() default to not raising so we can return diagnostics
-    solve_opts.setdefault("raise_error", False)
-
-    prob = osqp.OSQP()
-    prob.setup(P=P, q=q, A=A, l=lower_vec, u=upper_vec,
-               verbose=verbose, **setup_opts)
-    res = prob.solve(**solve_opts)
-
-    if res.info.status_val not in (1, 2):  # 1=solved, 2=solved_inaccurate
-        log.error(f"OSQP failed: {res.info.status}")
+    # No single rho works for every dual: adaptive rho stalls on some dense
+    # problems, fixed rho on low-rank ones. Fall back through a short ladder.
+    configs = [{}] + [dict(rho=r, adaptive_rho=False) for r in (10.0, 1.0, 0.1)]
+    best = None
+    for cfg in configs:
+        prob = osqp.OSQP()
+        prob.setup(P=P, q=f, A=A, l=l_vec, u=u_vec, verbose=verbose,
+                   polishing=True, eps_abs=1e-8, eps_rel=1e-8, max_iter=20000, **cfg)
+        res = prob.solve(raise_error=False)
+        if res.info.status_val == 1:  # solved
+            best = res
+            break
+        if res.info.status_val == 2 and best is None:  # solved_inaccurate
+            best = res
+    if best is None:
+        raise RuntimeError(f"OSQP failed: {res.info.status}")
+    if best.info.status_val == 2:
+        log.warning("OSQP returned an inaccurate solution")
+    res = best
 
     x = np.asarray(res.x, dtype=float)
-    quadratic = float(0.5 * x @ (H @ x))
-    linear = float(f @ x)
-    return x, Objective(quadratic, linear)
+    return x, Objective(float(0.5 * x @ (H @ x)), float(f @ x))

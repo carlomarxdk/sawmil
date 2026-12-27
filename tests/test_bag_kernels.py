@@ -11,36 +11,20 @@ Extends existing tests to cover:
 
 import numpy as np
 import pytest
-from numpy.testing import assert_array_almost_equal, assert_allclose
-import scipy.sparse as sp
+from numpy.testing import assert_allclose, assert_array_almost_equal
 
-try:
-    from sawmil.bag_kernels import (
-        WeightedMeanBagKernel,
-        PrecomputedBagKernel,
-        make_bag_kernel,
-        _bag_slices,
-        _weights_for_normalizer,
-        _segment_reduce_rows,
-        _segment_reduce_cols,
-        _effective_count,
-    )
-    from sawmil.kernels import Linear, RBF, Polynomial
-    from sawmil.bag import Bag
-except Exception:  # pragma: no cover
-    from ..src.sawmil.bag_kernels import (
-        WeightedMeanBagKernel,
-        PrecomputedBagKernel,
-        make_bag_kernel,
-        _bag_slices,
-        _weights_for_normalizer,
-        _segment_reduce_rows,
-        _segment_reduce_cols,
-        _effective_count,
-    )
-    from ..src.sawmil.kernels import Linear, RBF, Polynomial
-    from ..src.sawmil.bag import Bag
-
+from sawmil.bag import Bag
+from sawmil.bag_kernels import (
+    PrecomputedBagKernel,
+    WeightedMeanBagKernel,
+    _bag_slices,
+    _effective_count,
+    _segment_reduce_cols,
+    _segment_reduce_rows,
+    _weights_for_normalizer,
+    make_bag_kernel,
+)
+from sawmil.kernels import RBF, Linear, Polynomial
 
 # ========== EXISTING TESTS (keep as-is) ==========
 
@@ -61,8 +45,8 @@ def test_weighted_mean_bag_kernel_normalizers():
     K_avg = k_avg([bag1], [bag2])
     K_feat = k_feat([bag1], [bag2])
 
-    assert np.allclose(K_none, np.array([[21.0]]))
-    assert np.allclose(K_avg, np.array([[1.3125]]))
+    assert np.allclose(K_none, np.array([[5.25]]))  # 1.5 * 3.5 (mean embeddings)
+    assert np.allclose(K_avg, np.array([[5.25]]))
     assert np.allclose(K_feat, np.array([[1.0]]))
 
 
@@ -81,7 +65,7 @@ def test_weighted_mean_bag_kernel_fit_sets_rbf_gamma_and_computes():
     k.fit([bag1, bag2])
     assert k.inst_kernel.gamma == pytest.approx(0.5)
     K = k([bag1], [bag2])
-    expected = 2.0 * np.exp(-0.5)
+    expected = np.exp(-0.5)
     assert np.allclose(K, np.array([[expected]]))
 
 

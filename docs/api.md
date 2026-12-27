@@ -5,10 +5,6 @@
     options:
       heading_level: 3
 
-::: sawmil.solvers._gurobi
-    options:
-      heading_level: 3
-
 ::: sawmil.solvers._osqp
     options:
       heading_level: 3

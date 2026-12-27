@@ -1,11 +1,14 @@
 # sparse_mil/bag_kernels.py
 from __future__ import annotations
+
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import List, Literal
+from typing import Literal
+
 import numpy as np
 import numpy.typing as npt
 import scipy.sparse as sp
+
 from .bag import Bag
 from .kernels import BaseKernel, Linear
 
@@ -59,11 +62,11 @@ def _effective_count(b: Bag) -> float:
 class BaseBagKernel(ABC):
     '''Base class for the Multiple-instance (bags) kernel'''
 
-    def fit(self, bags: List[Bag]) -> "BaseBagKernel":
+    def fit(self, bags: list[Bag]) -> BaseBagKernel:
         return self
 
     @abstractmethod
-    def __call__(self, bags_X: List[Bag], bags_Y: List[Bag]) -> npt.NDArray[np.float64]:
+    def __call__(self, bags_X: list[Bag], bags_Y: list[Bag]) -> npt.NDArray[np.float64]:
         ...
 
 @dataclass
@@ -108,7 +111,7 @@ class WeightedMeanBagKernel(BaseBagKernel):
     normalizer: _NormalizerName = "average"
     p: float = 1.0
 
-    def fit(self, bags: List[Bag]) -> "WeightedMeanBagKernel":
+    def fit(self, bags: list[Bag]) -> WeightedMeanBagKernel:
         """Fit the underlying instance kernel if it needs data-dependent defaults.
 
         We just peek at the first non-empty bag to infer dimensionality for
@@ -207,8 +210,8 @@ class WeightedMeanBagKernel(BaseBagKernel):
             if b.n == 0:
                 return np.zeros((0,), dtype=float)
             if self.normalizer == "average":
-                return np.full(b.n, 1.0 / b.n, dtype=float)  # mean
-            return np.ones(b.n, dtype=float)     # sum= n
+                return np.ones(b.n, dtype=float)  # sum; divided by |Bi||Bj| below
+            return np.full(b.n, 1.0 / b.n, dtype=float)  # mean
 
         wX = [w_vec(b) for b in bags_X]
         wY = wX if (bags_X is bags_Y) else [w_vec(b) for b in bags_Y]
@@ -293,7 +296,7 @@ class WeightedMeanBagKernel(BaseBagKernel):
 class PrecomputedBagKernel(BaseBagKernel):
     K: npt.NDArray[np.float64]
 
-    def __call__(self, bags_X: List[Bag], bags_Y: List[Bag]) -> npt.NDArray[np.float64]:
+    def __call__(self, bags_X: list[Bag], bags_Y: list[Bag]) -> npt.NDArray[np.float64]:
         # Caller must pass consistent ordering to match K
         return np.asarray(self.K, dtype=float)
 
