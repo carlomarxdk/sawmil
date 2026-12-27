@@ -57,7 +57,10 @@ class SVM(BaseEstimator, ClassifierMixin):
     def _get_kernel(self, X_train: npt.NDArray[np.float64]) -> BaseKernel:
         """Instantiate and fit kernel on training X for defaults like gamma."""
         if self._k is None:
-            self._k = get_kernel(deepcopy(self.kernel))
+            spec = self.kernel
+            if callable(getattr(spec, "fit", None)):
+                spec = deepcopy(spec)
+            self._k = get_kernel(spec)
             self._k.fit(X_train)
         return self._k
 
